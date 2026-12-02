@@ -44,7 +44,7 @@ p{margin:0}
 /* ---------- nav ---------- */
 nav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:28px;padding:22px var(--gut)}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-family:var(--display);font-stretch:112%;font-weight:400;font-size:19px;letter-spacing:-.01em}
-.brand svg{width:34px;height:34px;color:var(--blue)}
+.brand svg{width:48px;height:48px;flex:none;color:var(--blue)}   /* 48 x 48 pixel art: one cell = one whole device pixel (sized by script) */
 nav .links{display:flex;gap:26px;margin-left:auto}
 nav .links a{text-decoration:none;color:#c3c8d4}
 nav .links a:hover{color:#fff}
@@ -364,6 +364,13 @@ document.querySelectorAll("[data-dl]").forEach(a => {
   const loop = t => { if (!document.hidden && t - last > 80) { draw(t); last = t; } if (!still) requestAnimationFrame(loop); };
   src.onload = () => { fit(); draw(performance.now()); if (!still) requestAnimationFrame(loop); };
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fit(); draw(performance.now()); }, 150); });
+})();
+
+/* ---- logo: 48 x 48 cells, each a whole number of device pixels, so the pixel art stays crisp at any zoom / scaling ---- */
+(() => {
+  const size = () => { const dpr = devicePixelRatio || 1, px = 48 * Math.max(1, Math.round(dpr)) / dpr;
+    document.querySelectorAll(".brand svg").forEach(s => { s.style.width = s.style.height = px + "px"; }); };
+  size(); addEventListener("resize", size);
 })();
 
 /* ---- before / after ---- */
