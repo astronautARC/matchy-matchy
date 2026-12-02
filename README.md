@@ -6,6 +6,7 @@
 Free · MIT licence · runs on your own computer · v1.0 Beta</p>
 
 <p align="center">
+  <a href="https://astronautarc.github.io/matchy-matchy/"><b>Website</b></a> ·
   <a href="https://github.com/astronautARC/matchy-matchy/releases/latest"><b>Download</b></a> ·
   <a href="#install">Install</a> ·
   <a href="#features">Features</a>

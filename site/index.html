@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matchy-Matchy</title>
+<meta name="description" content="Matchy-Matchy matches the colour of any reference: photos and whole films, scene by scene. Free colour grading tool for Windows, Linux and Python.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a dark cinema page. Full-bleed photo hero with a huge thin expanded wordmark, a draggable before/after
+   frame as the centre piece, editorial photo spread, numbered feature index, download cards. A faint dithered depth map behind everything. */
+:root{
+  color-scheme: dark;
+  --ink:#06070a;
+  --panel:#0d0f14;
+  --line:#1d212b;
+  --text:#eceef3;
+  --mute:#8b91a1;
+  --blue:#5b8cff;
+  --blue-deep:#1336c8;
+  --flame:#eef066;   /* Matchy's second colour: yellow (no orange) */
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --gut:clamp(16px,4vw,56px);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ink);color:var(--text);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.wrap{padding:0 var(--gut);max-width:1480px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:200;margin:0;text-wrap:balance}
+h2{font-size:clamp(40px,5.6vw,92px);line-height:.94;letter-spacing:-.035em;font-variation-settings:"wdth" 112}
+h3{font-size:22px;font-weight:400;letter-spacing:-.01em;font-variation-settings:"wdth" 104}
+p{margin:0}
+.lead{font-size:clamp(17px,1.4vw,20px);color:#c9cdd8;max-width:56ch;font-weight:300}
+
+/* ---------- nav ---------- */
+nav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:28px;padding:22px var(--gut)}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-family:var(--display);font-stretch:112%;font-weight:400;font-size:19px;letter-spacing:-.01em}
+.brand svg{width:34px;height:34px;color:var(--blue)}
+nav .links{display:flex;gap:26px;margin-left:auto}
+nav .links a{text-decoration:none;color:#c3c8d4}
+nav .links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+     padding:13px 18px;border:1px solid #ffffff38;background:#06070a99;color:#fff;cursor:pointer;transition:background .2s,border-color .2s,color .2s;white-space:nowrap}
+.btn:hover{border-color:#fff}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#050a1f}
+.btn.primary:hover{background:#7aa3ff;border-color:#7aa3ff}
+.btn .ic{width:14px;height:14px;flex:none}
+.btn.small{padding:9px 14px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:min(100svh,1000px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:#000}
+.hero .bg{position:absolute;inset:0;background:url("img/photo_suite.jpg") 50% 42%/cover no-repeat;transform-origin:50% 40%}
+.hero .bg::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(180deg,#06070acc 0%,#06070a00 22%,#06070a00 48%,#06070ae6 82%,var(--ink) 100%),
+  linear-gradient(90deg,#06070a99 0%,#06070a00 45%)}
+.js .hero .bg{animation:grade 2.6s cubic-bezier(.2,.7,.2,1) .25s both}
+@keyframes grade{from{filter:saturate(.15) contrast(.78) brightness(1.08);transform:scale(1.045)}to{filter:none;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.js .hero .bg{animation:none}}
+.hero .inner{position:relative;padding:0 var(--gut) clamp(28px,5vh,56px)}
+.eyebrow{display:flex;gap:18px;align-items:center;color:#c3c8d4;margin-bottom:18px}
+.eyebrow .dot{width:8px;height:8px;background:var(--flame);display:inline-block}
+.wordmark{font-family:var(--display);font-weight:150;font-variation-settings:"wdth" 125;letter-spacing:-.05em;line-height:.8;
+          font-size:clamp(48px,11.4vw,220px);margin:0 0 clamp(22px,3.4vw,44px) -.04em;white-space:nowrap}
+.hero .row{display:flex;flex-wrap:wrap;gap:28px 48px;align-items:flex-end;justify-content:space-between}
+.hero .lead{color:#dfe3ec}
+.dl-row{display:flex;flex-wrap:wrap;gap:10px}
+.meta{margin-top:14px;color:var(--mute)}
+
+/* ---------- depth background: a dithered depth map, focus drifting through it ---------- */
+#depthbg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;opacity:.2;image-rendering:pixelated;
+  -webkit-mask-image:radial-gradient(120% 90% at 50% 55%,#000 35%,transparent 85%);mask-image:radial-gradient(120% 90% at 50% 55%,#000 35%,transparent 85%)}
+
+/* ---------- sections ---------- */
+section{padding:clamp(72px,11vw,150px) 0}
+.sec-head{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-bottom:clamp(36px,5vw,64px)}
+.sec-head .mono{color:var(--blue);margin-bottom:22px;display:block}
+@media (max-width:860px){.sec-head{grid-template-columns:1fr}}
+
+/* before / after */
+.ba{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;user-select:none;touch-action:pan-y;cursor:ew-resize;border:1px solid var(--line)}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ba .after{clip-path:inset(0 0 0 var(--cut))}
+.ba .bar{position:absolute;top:0;bottom:0;left:var(--cut);width:1px;background:#fff;pointer-events:none}
+.ba .knob{position:absolute;top:50%;left:var(--cut);transform:translate(-50%,-50%);width:46px;height:46px;border:1px solid #fff;background:#06070acc;
+          display:grid;place-items:center;pointer-events:none;color:#fff;font-family:var(--mono);font-size:13px}
+.ba .tag{position:absolute;top:16px;padding:6px 10px;background:#000000b3;color:#fff}
+.ba .tag.l{left:16px}.ba .tag.r{right:16px;background:var(--blue);color:#050a1f}
+.ba-ui{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;margin-top:18px}
+.pairs{display:flex;gap:8px}
+.pairs button{font:inherit;background:none;border:1px solid var(--line);color:var(--mute);padding:10px 14px;cursor:pointer}
+.pairs button[aria-pressed="true"]{border-color:var(--blue);color:#fff}
+.ref{display:flex;align-items:center;gap:14px;color:var(--mute)}
+.ref img{width:132px;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)}
+.ba input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+
+/* photo spread */
+.spread{display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:auto auto;gap:clamp(10px,1.4vw,18px)}
+.spread figure{margin:0;position:relative;overflow:hidden;background:#000}
+.spread figure img{width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.spread figure:hover img{transform:scale(1.025)}
+.spread .a{grid-row:span 2}
+.spread figcaption{position:absolute;left:16px;bottom:14px;color:#dfe3ec;text-shadow:0 1px 8px #000}
+@media (max-width:860px){.spread{grid-template-columns:1fr}.spread .a{grid-row:auto}}
+
+/* features */
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.feat{padding:28px 28px 36px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.feat:not(:nth-child(3n+1)){padding-left:28px;border-left:1px solid var(--line)}
+.feat .n{color:var(--blue)}
+.feat .fh{display:flex;align-items:flex-start;justify-content:space-between}
+.feat .fi{width:48px;height:48px;fill:#c9cdd8;transition:fill .3s}
+.feat .fi .hi{fill:var(--blue)}
+.feat:hover .fi{fill:#fff}
+.feat:hover .fi .hi{fill:var(--flame)}
+.feat p{color:#b9bfcc;font-size:15px}
+.feat ul{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.feat li{font-family:var(--mono);font-size:11px;letter-spacing:.06em;border:1px solid var(--line);padding:4px 8px;color:#c9cdd8}
+@media (max-width:980px){.feats{grid-template-columns:1fr 1fr}.feat:not(:nth-child(3n+1)){padding-left:0;border-left:0}.feat:nth-child(2n){padding-left:28px;border-left:1px solid var(--line)}}
+@media (max-width:640px){.feats{grid-template-columns:1fr}.feat:nth-child(2n){padding-left:0;border-left:0}}
+
+/* app window */
+.window{border:1px solid var(--line);background:var(--panel);box-shadow:0 40px 120px #000c}
+.window .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--mute)}
+.window .bar i{width:9px;height:9px;border:1px solid #3a4150}
+.window .bar span{margin-left:10px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.4vw,18px);margin-top:clamp(10px,1.4vw,18px)}
+.shots figure{margin:0}
+.shots figcaption{margin-top:10px;color:var(--mute)}
+@media (max-width:760px){.shots{grid-template-columns:1fr}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px);counter-reset:s}
+.step{border-top:1px solid #fff;padding-top:18px}
+.step .k{font-family:var(--display);font-weight:200;font-variation-settings:"wdth" 125;font-size:clamp(48px,6vw,88px);line-height:1;color:var(--blue);letter-spacing:-.04em}
+.step h3{margin:14px 0 8px}
+.step p{color:#b9bfcc}
+@media (max-width:760px){.steps{grid-template-columns:1fr}}
+
+/* download */
+#download{background:var(--blue-deep);position:relative;overflow:hidden}
+#download::before{content:"";position:absolute;inset:-30% -10% auto auto;width:70%;aspect-ratio:1;background:radial-gradient(circle,#4f7bff 0%,#1336c800 62%);opacity:.7}
+#download .wrap{position:relative}
+#download h2{color:#fff}
+#download .sec-head .mono{color:#cfe0ff}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:#06070a;border:1px solid #ffffff1f;padding:26px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card .os{display:flex;align-items:center;justify-content:space-between;color:var(--mute)}
+.card h3{font-size:30px;font-weight:300;font-variation-settings:"wdth" 112}
+.card .req{color:#aeb5c4;font-size:14px;flex:1}
+.card .req li{margin:4px 0}
+.card ul{margin:0;padding-left:18px}
+.card .btn{justify-content:center}
+.code{display:flex;align-items:center;gap:10px;background:#000;border:1px solid var(--line);padding:12px 12px 12px 14px;font-family:var(--mono);font-size:13px;color:#d6dcff;min-width:0}
+.code code{overflow-x:auto;white-space:nowrap;flex:1;min-width:0}
+.code button{flex:none;font:500 11px var(--mono);letter-spacing:.12em;background:none;border:1px solid #ffffff38;color:#fff;padding:6px 9px;cursor:pointer}
+.code button:hover{border-color:#fff}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:.12em;padding:3px 7px;border:1px solid #ffffff38;color:#fff}
+.badge.live{border-color:var(--flame);color:var(--flame)}
+@media (max-width:980px){.cards{grid-template-columns:1fr}}
+
+footer{padding:56px 0 40px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px 40px;justify-content:space-between;align-items:center}
+footer a{text-decoration:none}
+footer a:hover{color:#fff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;display:none;z-index:9}
+@media (max-width:720px){nav .links{display:none}}
+</style>
+</head>
+<body>
+<canvas id="depthbg" aria-hidden="true"></canvas>
+<script>document.documentElement.classList.add("js")</script>
+
+<header class="hero" id="top">
+  <div class="bg" role="img" aria-label="A dark colour grading suite at night: Matchy-Matchy open on a wide monitor, a grading panel out of focus in front"></div>
+  <nav aria-label="Main">
+    <a class="brand" href="#top"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" shape-rendering="crispEdges" fill="currentColor"><rect x="16" y="7" width="3" height="1"/><rect x="14" y="8" width="2" height="1"/><rect x="19" y="8" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="21" y="9" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="23" y="10" width="2" height="1"/><rect x="8" y="11" width="2" height="1"/><rect x="25" y="11" width="2" height="1"/><rect x="6" y="12" width="2" height="1"/><rect x="27" y="12" width="2" height="1"/><rect x="4" y="13" width="2" height="1"/><rect x="29" y="13" width="2" height="1"/><rect x="2" y="14" width="2" height="1"/><rect x="31" y="14" width="2" height="1"/><rect x="1" y="15" width="2" height="1"/><rect x="33" y="15" width="2" height="1"/><rect x="1" y="16" width="1" height="1"/><rect x="3" y="16" width="2" height="1"/><rect x="35" y="16" width="2" height="1"/><rect x="1" y="17" width="1" height="1"/><rect x="5" y="17" width="2" height="1"/><rect x="37" y="17" width="2" height="1"/><rect x="1" y="18" width="1" height="1"/><rect x="7" y="18" width="2" height="1"/><rect x="39" y="18" width="2" height="1"/><rect x="1" y="19" width="1" height="1"/><rect x="3" y="19" width="1" height="1"/><rect x="5" y="19" width="1" height="1"/><rect x="9" y="19" width="2" height="1"/><rect x="41" y="19" width="2" height="1"/><rect x="1" y="20" width="1" height="1"/><rect x="11" y="20" width="2" height="1"/><rect x="43" y="20" width="2" height="1"/><rect x="1" y="21" width="1" height="1"/><rect x="3" y="21" width="1" height="1"/><rect x="5" y="21" width="1" height="1"/><rect x="7" y="21" width="1" height="1"/><rect x="9" y="21" width="1" height="1"/><rect x="13" y="21" width="2" height="1"/><rect x="45" y="21" width="2" height="1"/><rect x="1" y="22" width="1" height="1"/><rect x="15" y="22" width="2" height="1"/><rect x="46" y="22" width="2" height="1"/><rect x="1" y="23" width="1" height="1"/><rect x="3" y="23" width="1" height="1"/><rect x="5" y="23" width="1" height="1"/><rect x="7" y="23" width="1" height="1"/><rect x="9" y="23" width="1" height="1"/><rect x="11" y="23" width="1" height="1"/><rect x="13" y="23" width="1" height="1"/><rect x="17" y="23" width="2" height="1"/><rect x="44" y="23" width="2" height="1"/><rect x="47" y="23" width="1" height="1"/><rect x="1" y="24" width="1" height="1"/><rect x="19" y="24" width="2" height="1"/><rect x="42" y="24" width="2" height="1"/><rect x="47" y="24" width="1" height="1"/><rect x="1" y="25" width="1" height="1"/><rect x="3" y="25" width="1" height="1"/><rect x="5" y="25" width="1" height="1"/><rect x="7" y="25" width="1" height="1"/><rect x="9" y="25" width="1" height="1"/><rect x="11" y="25" width="1" height="1"/><rect x="13" y="25" width="1" height="1"/><rect x="15" y="25" width="1" height="1"/><rect x="17" y="25" width="1" height="1"/><rect x="21" y="25" width="2" height="1"/><rect x="40" y="25" width="2" height="1"/><rect x="47" y="25" width="1" height="1"/><rect x="1" y="26" width="2" height="1"/><rect x="23" y="26" width="2" height="1"/><rect x="38" y="26" width="2" height="1"/><rect x="47" y="26" width="1" height="1"/><rect x="3" y="27" width="2" height="1"/><rect x="7" y="27" width="1" height="1"/><rect x="9" y="27" width="1" height="1"/><rect x="11" y="27" width="1" height="1"/><rect x="13" y="27" width="1" height="1"/><rect x="15" y="27" width="1" height="1"/><rect x="17" y="27" width="1" height="1"/><rect x="19" y="27" width="1" height="1"/><rect x="21" y="27" width="1" height="1"/><rect x="25" y="27" width="2" height="1"/><rect x="36" y="27" width="2" height="1"/><rect x="47" y="27" width="1" height="1"/><rect x="5" y="28" width="2" height="1"/><rect x="27" y="28" width="2" height="1"/><rect x="34" y="28" width="2" height="1"/><rect x="47" y="28" width="1" height="1"/><rect x="7" y="29" width="2" height="1"/><rect x="11" y="29" width="1" height="1"/><rect x="13" y="29" width="1" height="1"/><rect x="15" y="29" width="1" height="1"/><rect x="17" y="29" width="1" height="1"/><rect x="19" y="29" width="1" height="1"/><rect x="21" y="29" width="1" height="1"/><rect x="23" y="29" width="1" height="1"/><rect x="25" y="29" width="1" height="1"/><rect x="29" y="29" width="2" height="1"/><rect x="32" y="29" width="2" height="1"/><rect x="47" y="29" width="1" height="1"/><rect x="9" y="30" width="2" height="1"/><rect x="31" y="30" width="1" height="1"/><rect x="47" y="30" width="1" height="1"/><rect x="11" y="31" width="2" height="1"/><rect x="15" y="31" width="1" height="1"/><rect x="17" y="31" width="1" height="1"/><rect x="19" y="31" width="1" height="1"/><rect x="21" y="31" width="1" height="1"/><rect x="23" y="31" width="1" height="1"/><rect x="25" y="31" width="1" height="1"/><rect x="27" y="31" width="1" height="1"/><rect x="29" y="31" width="1" height="1"/><rect x="31" y="31" width="1" height="1"/><rect x="47" y="31" width="1" height="1"/><rect x="13" y="32" width="2" height="1"/><rect x="31" y="32" width="1" height="1"/><rect x="47" y="32" width="1" height="1"/><rect x="15" y="33" width="2" height="1"/><rect x="19" y="33" width="1" height="1"/><rect x="21" y="33" width="1" height="1"/><rect x="23" y="33" width="1" height="1"/><rect x="25" y="33" width="1" height="1"/><rect x="27" y="33" width="1" height="1"/><rect x="29" y="33" width="1" height="1"/><rect x="31" y="33" width="1" height="1"/><rect x="46" y="33" width="2" height="1"/><rect x="17" y="34" width="2" height="1"/><rect x="31" y="34" width="1" height="1"/><rect x="44" y="34" width="2" height="1"/><rect x="19" y="35" width="2" height="1"/><rect x="23" y="35" width="1" height="1"/><rect x="25" y="35" width="1" height="1"/><rect x="27" y="35" width="1" height="1"/><rect x="29" y="35" width="1" height="1"/><rect x="31" y="35" width="1" height="1"/><rect x="42" y="35" width="2" height="1"/><rect x="21" y="36" width="2" height="1"/><rect x="31" y="36" width="1" height="1"/><rect x="40" y="36" width="2" height="1"/><rect x="23" y="37" width="2" height="1"/><rect x="27" y="37" width="1" height="1"/><rect x="29" y="37" width="1" height="1"/><rect x="31" y="37" width="1" height="1"/><rect x="38" y="37" width="2" height="1"/><rect x="25" y="38" width="2" height="1"/><rect x="31" y="38" width="1" height="1"/><rect x="36" y="38" width="2" height="1"/><rect x="27" y="39" width="2" height="1"/><rect x="31" y="39" width="1" height="1"/><rect x="34" y="39" width="2" height="1"/><rect x="29" y="40" width="5" height="1"/></svg><span>Matchy-Matchy</span></a>
+    <div class="links mono"><a href="#match">Match</a><a href="#features">Features</a><a href="#how">How it works</a></div>
+    <a class="btn small primary" href="#download">Download</a>
+  </nav>
+  <div class="inner">
+    <div class="eyebrow mono"><span class="dot"></span><span>Colour match app</span><span>· v1.0 Beta</span><span>· free</span></div>
+    <h1 class="wordmark">Matchy-Matchy</h1>
+    <div class="row">
+      <p class="lead">Drop in your footage and one frame you love. Matchy-Matchy carries its colour onto your photo or your whole film, scene by scene, and finishes it with lens effects, depth of field and relighting.</p>
+      <div>
+        <div class="dl-row">
+          <a class="btn primary" data-dl="win" href="#download"><svg class="ic" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 2.2 6.5 1.3v6.3H0zM7.3 1.2 16 0v7.6H7.3zM0 8.4h6.5v6.3L0 13.8zM7.3 8.4H16V16l-8.7-1.2z"/></svg>Download for Windows</a>
+          <a class="btn" data-dl="linux" href="#download">Linux</a>
+          <a class="btn" href="#python">pip install</a>
+        </div>
+        <p class="meta mono">Windows 10/11 · 64-bit · 80 MB · runs on your machine</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+
+<section id="match">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="mono">01 — The match</span><h2>One frame in.<br>The look out.</h2></div>
+      <p class="lead">These are real results. Flat camera footage on the left, the same frame after Matchy-Matchy read the reference below. Drag across the picture.</p>
+    </div>
+    <div class="ba" id="ba" style="--cut:50%">
+      <img class="before" id="baBefore" src="img/before_street.jpg" alt="Ungraded night street frame: flat, low contrast">
+      <img class="after" id="baAfter" src="img/after_street.jpg" alt="The same frame matched to a teal and amber neon reference">
+      <span class="tag l mono">Original</span><span class="tag r mono">Matched</span>
+      <span class="bar"></span><span class="knob" aria-hidden="true">⟷</span>
+      <input type="range" id="baRange" min="0" max="100" value="50" aria-label="Compare original and matched frame">
+    </div>
+    <div class="ba-ui">
+      <div class="pairs" role="group" aria-label="Example">
+        <button type="button" class="mono" data-pair="street" aria-pressed="true">Night street × neon</button>
+        <button type="button" class="mono" data-pair="driver" aria-pressed="false">Night drive × golden hour</button>
+      </div>
+      <div class="ref mono"><span>Reference</span><img id="baRef" src="img/ref_street.jpg" alt="Reference look: a teal and amber neon alley"></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="spread">
+      <figure class="a"><img src="img/photo_shoulder.jpg" alt="Over the shoulder of a colourist: Matchy-Matchy on the monitor, effects panel open on a night driving scene"><figcaption class="mono">Effects · per scene</figcaption></figure>
+      <figure><img src="img/photo_laptop.jpg" alt="Matchy-Matchy on a laptop in an editing room, grade panel open"><figcaption class="mono">Grade · 7 algorithms</figcaption></figure>
+      <figure><img src="img/photo_closeup.jpg" alt="Close-up of a monitor running Matchy-Matchy, the far side falling out of focus"><figcaption class="mono">Timeline · scene by scene</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="mono">02 — What it does</span><h2>A grading suite<br>in one window.</h2></div>
+      <p class="lead">Everything runs on your own computer. Your footage never leaves it.</p>
+    </div>
+    <div class="feats">
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect class="hi" x="3" y="3" width="1" height="1"/><rect class="hi" x="4" y="3" width="1" height="1"/><rect class="hi" x="5" y="3" width="1" height="1"/><rect class="hi" x="6" y="3" width="1" height="1"/><rect class="hi" x="7" y="3" width="1" height="1"/><rect class="hi" x="8" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect class="hi" x="3" y="4" width="1" height="1"/><rect class="hi" x="4" y="4" width="1" height="1"/><rect class="hi" x="5" y="4" width="1" height="1"/><rect class="hi" x="6" y="4" width="1" height="1"/><rect class="hi" x="7" y="4" width="1" height="1"/><rect class="hi" x="8" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect class="hi" x="4" y="5" width="1" height="1"/><rect class="hi" x="5" y="5" width="1" height="1"/><rect class="hi" x="6" y="5" width="1" height="1"/><rect class="hi" x="7" y="5" width="1" height="1"/><rect class="hi" x="8" y="5" width="1" height="1"/><rect class="hi" x="3" y="6" width="1" height="1"/><rect class="hi" x="4" y="6" width="1" height="1"/><rect class="hi" x="5" y="6" width="1" height="1"/><rect class="hi" x="6" y="6" width="1" height="1"/><rect class="hi" x="7" y="6" width="1" height="1"/><rect class="hi" x="8" y="6" width="1" height="1"/><rect class="hi" x="3" y="7" width="1" height="1"/><rect class="hi" x="4" y="7" width="1" height="1"/><rect class="hi" x="5" y="7" width="1" height="1"/><rect class="hi" x="6" y="7" width="1" height="1"/><rect class="hi" x="7" y="7" width="1" height="1"/><rect class="hi" x="8" y="7" width="1" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/></svg><span class="n mono">01</span></div><h3>Match any reference</h3><p>Pick a still from a film, a photo, a frame you shot last year. Matchy-Matchy reads its colour and carries it over, with strength, luminance and a palette you can edit.</p>
+        <ul><li>Natural</li><li>MKL</li><li>Precise</li><li>Histogram</li><li>Reinhard</li><li>Full transfer</li><li>72 preset looks</li></ul></article>
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="1" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect class="hi" x="1" y="5" width="1" height="1"/><rect class="hi" x="2" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect class="hi" x="1" y="6" width="1" height="1"/><rect class="hi" x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="7" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="3" y="8" width="1" height="1"/><rect x="4" y="8" width="1" height="1"/><rect x="5" y="8" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="11" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="4" y="9" width="1" height="1"/><rect x="6" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/><rect x="11" y="9" width="1" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="11" y="10" width="1" height="1"/></svg><span class="n mono">02</span></div><h3>Whole films, scene by scene</h3><p>Cuts are found for you. Every scene keeps its own look and effects, or one switch sends them to all. Pick the frame to work on with the playhead, move cuts, zoom the timeline.</p>
+        <ul><li>Scene detection</li><li>Copy / paste looks</li><li>Preview in motion</li></ul></article>
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect class="hi" x="5" y="5" width="1" height="1"/><rect class="hi" x="6" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect class="hi" x="5" y="6" width="1" height="1"/><rect class="hi" x="6" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="4" y="7" width="1" height="1"/><rect x="5" y="7" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="3" y="8" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="1" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="4" y="11" width="1" height="1"/><rect x="5" y="11" width="1" height="1"/><rect x="6" y="11" width="1" height="1"/><rect x="7" y="11" width="1" height="1"/></svg><span class="n mono">03</span></div><h3>Lens and film effects</h3><p>Nine effects that sit on top of the grade and render the same in the preview, the still and the film.</p>
+        <ul><li>Vignette</li><li>Chromatic aberration</li><li>Fisheye</li><li>Analog lens</li><li>Tilt-shift</li><li>Prism</li><li>Halation</li><li>Dirty lens</li><li>Noise</li></ul></article>
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect class="hi" x="0" y="5" width="1" height="1"/><rect class="hi" x="1" y="5" width="1" height="1"/><rect class="hi" x="2" y="5" width="1" height="1"/><rect class="hi" x="3" y="5" width="1" height="1"/><rect class="hi" x="4" y="5" width="1" height="1"/><rect class="hi" x="5" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect class="hi" x="0" y="6" width="1" height="1"/><rect class="hi" x="1" y="6" width="1" height="1"/><rect class="hi" x="2" y="6" width="1" height="1"/><rect class="hi" x="3" y="6" width="1" height="1"/><rect class="hi" x="4" y="6" width="1" height="1"/><rect class="hi" x="5" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="10" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect class="hi" x="0" y="7" width="1" height="1"/><rect class="hi" x="1" y="7" width="1" height="1"/><rect class="hi" x="2" y="7" width="1" height="1"/><rect class="hi" x="3" y="7" width="1" height="1"/><rect class="hi" x="4" y="7" width="1" height="1"/><rect class="hi" x="5" y="7" width="1" height="1"/><rect x="8" y="7" width="1" height="1"/><rect class="hi" x="0" y="8" width="1" height="1"/><rect class="hi" x="1" y="8" width="1" height="1"/><rect class="hi" x="2" y="8" width="1" height="1"/><rect class="hi" x="3" y="8" width="1" height="1"/><rect class="hi" x="4" y="8" width="1" height="1"/><rect class="hi" x="5" y="8" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect class="hi" x="0" y="9" width="1" height="1"/><rect class="hi" x="1" y="9" width="1" height="1"/><rect class="hi" x="2" y="9" width="1" height="1"/><rect class="hi" x="3" y="9" width="1" height="1"/><rect class="hi" x="4" y="9" width="1" height="1"/><rect class="hi" x="5" y="9" width="1" height="1"/><rect class="hi" x="0" y="10" width="1" height="1"/><rect class="hi" x="1" y="10" width="1" height="1"/><rect class="hi" x="2" y="10" width="1" height="1"/><rect class="hi" x="3" y="10" width="1" height="1"/><rect class="hi" x="4" y="10" width="1" height="1"/><rect class="hi" x="5" y="10" width="1" height="1"/></svg><span class="n mono">04</span></div><h3>Depth of field and Relight</h3><p>An AI depth map gives every frame real space: set the focus on a point cloud, or move a light around the scene. Steady from frame to frame on video.</p>
+        <ul><li>NVIDIA GPU</li><li>Video depth</li><li>Light map transfer</li></ul></article>
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="1" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect class="hi" x="2" y="8" width="1" height="1"/><rect class="hi" x="3" y="8" width="1" height="1"/><rect class="hi" x="4" y="8" width="1" height="1"/><rect class="hi" x="5" y="8" width="1" height="1"/><rect class="hi" x="6" y="8" width="1" height="1"/><rect class="hi" x="7" y="8" width="1" height="1"/><rect class="hi" x="8" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/></svg><span class="n mono">05</span></div><h3>Export for the edit</h3><p>Render the film, or only the scenes you select, each into its own file. Or take the grade with you as a LUT.</p>
+        <ul><li>MP4 · H.264</li><li>ProRes 422 10-bit</li><li>3D LUT .cube</li><li>JPEG · PNG</li><li>.matchylook</li></ul></article>
+      <article class="feat"><div class="fh"><svg class="fi" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="1" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect class="hi" x="2" y="2" width="1" height="1"/><rect class="hi" x="4" y="2" width="1" height="1"/><rect class="hi" x="6" y="2" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="11" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="6" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="11" y="9" width="1" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="11" y="10" width="1" height="1"/><rect x="7" y="11" width="1" height="1"/></svg><span class="n mono">06</span></div><h3>Made to stay out of the way</h3><p>Full-screen dark interface, undo history, a live log, and a CANCEL button for anything that takes long.</p>
+        <ul><li>Windows</li><li>Linux</li><li>Python</li></ul></article>
+    </div>
+  </div>
+</section>
+
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="mono">03 — How it works</span><h2>Three drops<br>and you're done.</h2></div>
+      <p class="lead">No nodes, no scopes to learn. Grade by example, then fine-tune if you want to.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="k">01</div><h3>Drop your shot</h3><p>A photo or a video. Matchy-Matchy finds the cuts and lays the scenes out on a timeline.</p></div>
+      <div class="step"><div class="k">02</div><h3>Drop a reference</h3><p>Any frame with the colour you want. Each scene can have its own, or one look goes to all of them.</p></div>
+      <div class="step"><div class="k">03</div><h3>Export</h3><p>Preview it in motion, add effects, then render MP4 or ProRes, or save a LUT for your editor.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="mono">04 — Download</span><h2>Free.<br>For your machine.</h2></div>
+      <p class="lead" style="color:#dfe6ff">Version 1.0 Beta. Depth of field and Relight need an NVIDIA card; everything else runs on any 64-bit PC.</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="os mono"><span>Windows</span><span class="badge live">Installer</span></div>
+        <h3>Windows 10 / 11</h3>
+        <ul class="req"><li>64-bit, about 250 MB installed</li><li>Optional GPU pack for NVIDIA (about 2.5 GB), chosen in Setup</li><li>Start menu and desktop shortcut, clean uninstall</li></ul>
+        <a class="btn primary" data-dl="win" href="#">Download .exe · 80 MB</a>
+      </div>
+      <div class="card">
+        <div class="os mono"><span>Linux</span><span class="badge">x86_64</span></div>
+        <h3>Linux</h3>
+        <ul class="req"><li>x86_64, glibc 2.31 or newer (Ubuntu 20.04+, Fedora, Arch)</li><li>Unpack and run <code>./install.sh</code>: a menu entry and its own Python</li><li>Opens in your browser</li></ul>
+        <a class="btn" data-dl="linux" href="#">Download .tar.gz</a>
+      </div>
+      <div class="card" id="python">
+        <div class="os mono"><span>Python</span><span class="badge">pip</span></div>
+        <h3>Python package</h3>
+        <ul class="req"><li>Python 3.10 or newer, any OS</li><li>Then start it with <code>matchy</code></li><li><code>[gpu]</code> adds the depth effects</li></ul>
+        <div class="code"><code id="pipCmd">pip install https://github.com/astronautARC/matchy-matchy/releases/download/v1.0-beta/matchy_matchy-1.0b1-py3-none-any.whl</code><button type="button" data-copy="pipCmd">Copy</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap mono">
+    <a class="brand" href="#top" style="font-family:var(--display);letter-spacing:-.01em;text-transform:none;font-size:17px"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" shape-rendering="crispEdges" fill="currentColor"><rect x="16" y="7" width="3" height="1"/><rect x="14" y="8" width="2" height="1"/><rect x="19" y="8" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/><rect x="21" y="9" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="23" y="10" width="2" height="1"/><rect x="8" y="11" width="2" height="1"/><rect x="25" y="11" width="2" height="1"/><rect x="6" y="12" width="2" height="1"/><rect x="27" y="12" width="2" height="1"/><rect x="4" y="13" width="2" height="1"/><rect x="29" y="13" width="2" height="1"/><rect x="2" y="14" width="2" height="1"/><rect x="31" y="14" width="2" height="1"/><rect x="1" y="15" width="2" height="1"/><rect x="33" y="15" width="2" height="1"/><rect x="1" y="16" width="1" height="1"/><rect x="3" y="16" width="2" height="1"/><rect x="35" y="16" width="2" height="1"/><rect x="1" y="17" width="1" height="1"/><rect x="5" y="17" width="2" height="1"/><rect x="37" y="17" width="2" height="1"/><rect x="1" y="18" width="1" height="1"/><rect x="7" y="18" width="2" height="1"/><rect x="39" y="18" width="2" height="1"/><rect x="1" y="19" width="1" height="1"/><rect x="3" y="19" width="1" height="1"/><rect x="5" y="19" width="1" height="1"/><rect x="9" y="19" width="2" height="1"/><rect x="41" y="19" width="2" height="1"/><rect x="1" y="20" width="1" height="1"/><rect x="11" y="20" width="2" height="1"/><rect x="43" y="20" width="2" height="1"/><rect x="1" y="21" width="1" height="1"/><rect x="3" y="21" width="1" height="1"/><rect x="5" y="21" width="1" height="1"/><rect x="7" y="21" width="1" height="1"/><rect x="9" y="21" width="1" height="1"/><rect x="13" y="21" width="2" height="1"/><rect x="45" y="21" width="2" height="1"/><rect x="1" y="22" width="1" height="1"/><rect x="15" y="22" width="2" height="1"/><rect x="46" y="22" width="2" height="1"/><rect x="1" y="23" width="1" height="1"/><rect x="3" y="23" width="1" height="1"/><rect x="5" y="23" width="1" height="1"/><rect x="7" y="23" width="1" height="1"/><rect x="9" y="23" width="1" height="1"/><rect x="11" y="23" width="1" height="1"/><rect x="13" y="23" width="1" height="1"/><rect x="17" y="23" width="2" height="1"/><rect x="44" y="23" width="2" height="1"/><rect x="47" y="23" width="1" height="1"/><rect x="1" y="24" width="1" height="1"/><rect x="19" y="24" width="2" height="1"/><rect x="42" y="24" width="2" height="1"/><rect x="47" y="24" width="1" height="1"/><rect x="1" y="25" width="1" height="1"/><rect x="3" y="25" width="1" height="1"/><rect x="5" y="25" width="1" height="1"/><rect x="7" y="25" width="1" height="1"/><rect x="9" y="25" width="1" height="1"/><rect x="11" y="25" width="1" height="1"/><rect x="13" y="25" width="1" height="1"/><rect x="15" y="25" width="1" height="1"/><rect x="17" y="25" width="1" height="1"/><rect x="21" y="25" width="2" height="1"/><rect x="40" y="25" width="2" height="1"/><rect x="47" y="25" width="1" height="1"/><rect x="1" y="26" width="2" height="1"/><rect x="23" y="26" width="2" height="1"/><rect x="38" y="26" width="2" height="1"/><rect x="47" y="26" width="1" height="1"/><rect x="3" y="27" width="2" height="1"/><rect x="7" y="27" width="1" height="1"/><rect x="9" y="27" width="1" height="1"/><rect x="11" y="27" width="1" height="1"/><rect x="13" y="27" width="1" height="1"/><rect x="15" y="27" width="1" height="1"/><rect x="17" y="27" width="1" height="1"/><rect x="19" y="27" width="1" height="1"/><rect x="21" y="27" width="1" height="1"/><rect x="25" y="27" width="2" height="1"/><rect x="36" y="27" width="2" height="1"/><rect x="47" y="27" width="1" height="1"/><rect x="5" y="28" width="2" height="1"/><rect x="27" y="28" width="2" height="1"/><rect x="34" y="28" width="2" height="1"/><rect x="47" y="28" width="1" height="1"/><rect x="7" y="29" width="2" height="1"/><rect x="11" y="29" width="1" height="1"/><rect x="13" y="29" width="1" height="1"/><rect x="15" y="29" width="1" height="1"/><rect x="17" y="29" width="1" height="1"/><rect x="19" y="29" width="1" height="1"/><rect x="21" y="29" width="1" height="1"/><rect x="23" y="29" width="1" height="1"/><rect x="25" y="29" width="1" height="1"/><rect x="29" y="29" width="2" height="1"/><rect x="32" y="29" width="2" height="1"/><rect x="47" y="29" width="1" height="1"/><rect x="9" y="30" width="2" height="1"/><rect x="31" y="30" width="1" height="1"/><rect x="47" y="30" width="1" height="1"/><rect x="11" y="31" width="2" height="1"/><rect x="15" y="31" width="1" height="1"/><rect x="17" y="31" width="1" height="1"/><rect x="19" y="31" width="1" height="1"/><rect x="21" y="31" width="1" height="1"/><rect x="23" y="31" width="1" height="1"/><rect x="25" y="31" width="1" height="1"/><rect x="27" y="31" width="1" height="1"/><rect x="29" y="31" width="1" height="1"/><rect x="31" y="31" width="1" height="1"/><rect x="47" y="31" width="1" height="1"/><rect x="13" y="32" width="2" height="1"/><rect x="31" y="32" width="1" height="1"/><rect x="47" y="32" width="1" height="1"/><rect x="15" y="33" width="2" height="1"/><rect x="19" y="33" width="1" height="1"/><rect x="21" y="33" width="1" height="1"/><rect x="23" y="33" width="1" height="1"/><rect x="25" y="33" width="1" height="1"/><rect x="27" y="33" width="1" height="1"/><rect x="29" y="33" width="1" height="1"/><rect x="31" y="33" width="1" height="1"/><rect x="46" y="33" width="2" height="1"/><rect x="17" y="34" width="2" height="1"/><rect x="31" y="34" width="1" height="1"/><rect x="44" y="34" width="2" height="1"/><rect x="19" y="35" width="2" height="1"/><rect x="23" y="35" width="1" height="1"/><rect x="25" y="35" width="1" height="1"/><rect x="27" y="35" width="1" height="1"/><rect x="29" y="35" width="1" height="1"/><rect x="31" y="35" width="1" height="1"/><rect x="42" y="35" width="2" height="1"/><rect x="21" y="36" width="2" height="1"/><rect x="31" y="36" width="1" height="1"/><rect x="40" y="36" width="2" height="1"/><rect x="23" y="37" width="2" height="1"/><rect x="27" y="37" width="1" height="1"/><rect x="29" y="37" width="1" height="1"/><rect x="31" y="37" width="1" height="1"/><rect x="38" y="37" width="2" height="1"/><rect x="25" y="38" width="2" height="1"/><rect x="31" y="38" width="1" height="1"/><rect x="36" y="38" width="2" height="1"/><rect x="27" y="39" width="2" height="1"/><rect x="31" y="39" width="1" height="1"/><rect x="34" y="39" width="2" height="1"/><rect x="29" y="40" width="5" height="1"/></svg><span>Matchy-Matchy</span></a>
+    <span>© 2026 astronaut</span>
+    <a href="https://github.com/astronautARC/matchy-matchy">Source and releases on GitHub</a>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ---- one place for the download links ---- */
+const DL = {
+  win: "https://github.com/astronautARC/matchy-matchy/releases/download/v1.0-beta/Matchy-Matchy-Setup-1.0-beta.exe",
+  linux: "https://github.com/astronautARC/matchy-matchy/releases/download/v1.0-beta/matchy-matchy-1.0-beta-linux-x86_64.tar.gz"
+};
+document.querySelectorAll("[data-dl]").forEach(a => {
+  const url = DL[a.dataset.dl];
+  if (url && a.getAttribute("href") === "#") a.href = url;
+  if (url && a.closest(".hero")) a.href = url;
+});
+
+/* ---- depth background: the depth map drawn as blue pixels, a focus plane slowly pulling through it ---- */
+(() => {
+  const cv = document.getElementById("depthbg"), cx = cv.getContext("2d");
+  const src = new Image(); src.src = "img/depth_bg.png";
+  const B = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v + .5) / 16);   // 4x4 Bayer
+  const pal = [[16,40,150],[29,71,214],[60,108,240],[91,140,255],[150,182,255]];
+  let D = null, cols = 0, rows = 0, img = null, CELL = 5;
+  const fit = () => {
+    if (!src.complete || !src.naturalWidth) return;
+    CELL = innerWidth < 700 ? 4 : 5;
+    cols = Math.ceil(innerWidth / (CELL + 1)); rows = Math.ceil(innerHeight / (CELL + 1));
+    const t = document.createElement("canvas"); t.width = cols; t.height = rows;
+    const tc = t.getContext("2d"), s = Math.max(cols / src.width, rows / src.height);   // cover
+    const w = src.width * s, h = src.height * s;
+    tc.drawImage(src, (cols - w) / 2, (rows - h) * 0.7, w, h);
+    const px = tc.getImageData(0, 0, cols, rows).data;
+    D = new Float32Array(cols * rows); for (let i = 0; i < D.length; i++) D[i] = px[i * 4] / 255;
+    cv.width = cols * (CELL + 1); cv.height = rows * (CELL + 1);
+    img = cx.createImageData(cv.width, cv.height);
+  };
+  const draw = time => {
+    if (!D) return;
+    const f = 0.55 + 0.4 * Math.sin(time / 7000), W = cv.width, d = img.data; d.fill(0);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const z = D[y * cols + x], foc = Math.exp(-(((z - f) / 0.16) ** 2));
+      const v = Math.min(1, z * 0.75 * (0.45 + 0.75 * foc));
+      if (v <= B[(y & 3) * 4 + (x & 3)]) continue;
+      const c = pal[Math.min(4, Math.floor(z * 3 + foc * 2))];
+      for (let j = 0; j < CELL; j++) { let o = ((y * (CELL + 1) + j) * W + x * (CELL + 1)) * 4;
+        for (let i = 0; i < CELL; i++, o += 4) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; } }
+    }
+    cx.putImageData(img, 0, 0);
+  };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = 0;
+  const loop = t => { if (!document.hidden && t - last > 80) { draw(t); last = t; } if (!still) requestAnimationFrame(loop); };
+  src.onload = () => { fit(); draw(performance.now()); if (!still) requestAnimationFrame(loop); };
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fit(); draw(performance.now()); }, 150); });
+})();
+
+/* ---- before / after ---- */
+const ba = document.getElementById("ba"), range = document.getElementById("baRange");
+const setCut = v => { ba.style.setProperty("--cut", v + "%"); range.value = v; };
+range.addEventListener("input", () => setCut(range.value));
+const pairs = {
+  street: {b: "img/before_street.jpg", a: "img/after_street.jpg", r: "img/ref_street.jpg",
+           ab: "Ungraded night street frame: flat, low contrast", aa: "The same frame matched to a teal and amber neon reference", ar: "Reference look: a teal and amber neon alley"},
+  driver: {b: "img/before_driver.jpg", a: "img/after_driver.jpg", r: "img/ref_driver.jpg",
+           ab: "Ungraded night driving frame: flat, grey", aa: "The same frame matched to a warm golden-hour reference", ar: "Reference look: a desert road at golden hour"}
+};
+document.querySelectorAll("[data-pair]").forEach(btn => btn.addEventListener("click", () => {
+  const p = pairs[btn.dataset.pair];
+  document.querySelectorAll("[data-pair]").forEach(b => b.setAttribute("aria-pressed", b === btn));
+  const B = document.getElementById("baBefore"), A = document.getElementById("baAfter"), R = document.getElementById("baRef");
+  B.src = p.b; B.alt = p.ab; A.src = p.a; A.alt = p.aa; R.src = p.r; R.alt = p.ar;
+}));
+/* a short sweep on first view shows that the frame can be dragged */
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
+  const io = new IntersectionObserver(es => {
+    if (!es[0].isIntersecting) return; io.disconnect();
+    let t0 = null;
+    const step = t => { t0 ??= t; const k = Math.min(1, (t - t0) / 1600), e = Math.sin(k * Math.PI * 2) * (1 - k);
+      setCut(50 + e * 28); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }, {threshold: .55});
+  io.observe(ba);
+}
+
+/* ---- copy ---- */
+const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 1800); };
+document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+  const txt = document.getElementById(b.dataset.copy).textContent;
+  try { await navigator.clipboard.writeText(txt); toast("Copied"); } catch(e) { toast("Select the command and copy it"); }
+}));
+</script>
+</body>
+</html>
